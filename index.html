@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Modern Logo Creator</title>
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link rel="shortcut icon" href="IA-dobe.png" type="image/A-icon">
+    <!-- Firebase SDKs (Compat version for simpler vanilla JS integration) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        /* =========================================
+           THEME VARIABLES
+           ========================================= */
+        
+        /* Light Theme */
+        :root {
+            --primary: #6366f1;
+            --secondary: #ec4899;
+            
+            /* Light Theme Colors */
+            --bg-light: #ffffff;
+            --bg-light-secondary: #f8fafc;
+            --bg-light-card: #ffffff;
+            --text-light-primary: #1e293b;
+            --text-light-secondary: #64748b;
+            --border-light: #e2e8f0;
+            --input-bg-light: #f1f5f9;
+            --shadow-light: rgba(0, 0, 0, 0.1);
+            --hover-light: #f8fafc;
+            
+            /* Dark Theme Colors */
+            --bg-dark: #0f172a;
+            --bg-dark-secondary: #1e293b;
+            --bg-dark-card: rgba(15, 23, 42, 0.7);
+            --text-dark-primary: #f8fafc;
+            --text-dark-secondary: #94a3b8;
+            --border-dark: rgba(255, 255, 255, 0.1);
+            --input-bg-dark: rgba(0, 0, 0, 0.3);
+            --shadow-dark: rgba(0, 0, 0, 0.3);
+            --hover-dark: rgba(255, 255, 255, 0.05);
+            
+            /* Current Theme (will be overridden by JS) */
+            --bg-current: var(--bg-light);
+            --bg-secondary-current: var(--bg-light-secondary);
+            --bg-card-current: var(--bg-light-card);
+            --text-primary: var(--text-light-primary);
+            --text-secondary: var(--text-light-secondary);
+            --border-current: var(--border-light);
+            --input-bg-current: var(--input-bg-light);
+            --shadow-current: var(--shadow-light);
+            --hover-current: var(--hover-light);
+            
+            /* Gradient Backgrounds */
+            --bg-glow-1: rgba(99, 102, 241, 0.1);
+            --bg-glow-2: rgba(236, 72, 153, 0.1);
+            
+            /* Status Colors */
+            --warning: #f59e0b;
+            --danger: #ef4444;
+        }
+
+        /* Dark Theme Override */
+        [data-theme="dark"] {
+            --bg-current: var(--bg-dark);
+            --bg-secondary-current: var(--bg-dark-secondary);
+            --bg-card-current: var(--bg-dark-card);
+            --text-primary: var(--text-dark-primary);
+            --text-secondary: var(--text-dark-secondary);
+            --border-current: var(--border-dark);
+            --input-bg-current: var(--input-bg-dark);
+            --shadow-current: var(--shadow-dark);
+            --hover-current: var(--hover-dark);
+            --bg-glow-1: rgba(99, 102, 241, 0.2);
+            --bg-glow-2: rgba(236, 72, 153, 0.2);
+        }
+
+        /* FIX: Prevent body scroll when auth is active */
+        body.locked {
+            overflow: hidden;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-current);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+            
+            /* Dynamic Gradient Background */
+            background-image: 
+                radial-gradient(circle at 10% 20%, var(--bg-glow-1), transparent 50%),
+                radial-gradient(circle at 90% 80%, var(--bg-glow-2), transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* ================= AD STYLES ================= */
+        /* Centering ads and ensuring they don't break layout */
+        .ad-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            margin: 10px 0;
+            padding: 5px;
+            background: var(--input-bg-current);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-current);
+        }
+
+        .ad-container iframe, .ad-container ins {
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* Header & Footer Ads */
+        #topAdBar, #bottomAdBar {
+            background: var(--bg-secondary-current);
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            z-index: 2001; /* Above auth if needed */
+            border-bottom: 1px solid var(--border-current);
+        }
+        
+        #mainApp footer {
+            background: var(--bg-card-current);
+            padding: 20px;
+            text-align: center;
+            border-top: 1px solid var(--border-current);
+            margin-top: auto;
+        }
+
+        /* ================= AUTH SECTION STYLES ================= */
+        #authSection {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            background: var(--bg-card-current);
+            backdrop-filter: blur(15px);
+            padding: 1rem;
+            overflow-y: auto;
+            border: 1px solid var(--border-current);
+        }
+
+        .auth-card {
+            background: var(--bg-card-current);
+            border: 1px solid var(--border-current);
+            border-radius: 1.5rem;
+            padding: 2.5rem;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 50px var(--shadow-current);
+            text-align: center;
+            animation: slideUp 0.5s ease-out;
+            margin: auto;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .auth-logo {
+            font-size: 3rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-title {
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .auth-subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.25rem;
+            text-align: left;
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+        }
+
+        .auth-input {
+            width: 100%;
+            background: var(--input-bg-current);
+            border: 1px solid var(--border-current);
+            border-radius: 0.75rem;
+            padding: 0.85rem 1rem 0.85rem 2.8rem;
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+
+        .auth-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: var(--bg-current);
+        }
+
+        .btn-primary {
+            width: 100%;
+            padding: 0.9rem;
+            border-radius: 0.75rem;
+            border: none;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+            font-size: 0.85rem;
+        }
+
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-current);
+        }
+
+        .divider span {
+            padding: 0 1rem;
+        }
+
+        .btn-google {
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 0.75rem;
+            border: 1px solid var(--border-current);
+            background: var(--input-bg-current);
+            color: var(--text-primary);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.8rem;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .btn-google:hover {
+            background: var(--hover-current);
+        }
+
+        .toggle-auth {
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .toggle-auth span {
+            color: var(--primary);
+            cursor: pointer;
+            font-weight: 600;
+            text-decoration: underline;
+        }
+
+        /* ================= MAIN APP STYLES ================= */
+        #mainApp {
+            display: none; /* Hidden by default until login */
+            flex: 1;
+            width: 100%;
+        }
+
+        header {
+            padding: 1rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border-current);
+            background: var(--bg-card-current);
+            backdrop-filter: blur(15px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            box-shadow: 0 2px 10px var(--shadow-current);
+        }
+
+        .header-left { 
+            text-align: left; 
+            flex: 1; 
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .header-right { 
+            display: flex; 
+            gap: 1rem; 
+            align-items: center; 
+        }
+
+        h1 {
+            font-size: 1.2rem;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        .user-info {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            background: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .user-avatar.google {
+            background: #ea4335;
+        }
+
+        .user-avatar.blocked {
+            background: var(--warning);
+        }
+
+        .btn-logout {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.4rem;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.3s;
+        }
+        .btn-logout:hover { background: rgba(239, 68, 68, 0.4); }
+
+        /* Theme Toggle Button */
+        .theme-toggle {
+            background: var(--input-bg-current);
+            border: 1px solid var(--border-current);
+            border-radius: 2rem;
+            padding: 0.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            transition: all 0.3s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--hover-current);
+            transform: rotate(20deg);
+        }
+
+        .theme-toggle i {
+            font-size: 1.2rem;
+            color: var(--text-primary);
+            transition: all 0.3s;
+        }
+
+        .app-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 768px) {
+            .app-container {
+                grid-template-columns: 1fr 1fr;
+            }
+            h1 { font-size: 1.5rem; }
+            .header-left { text-align: left; }
+        }
+
+        .input-panel {
+            background: var(--bg-card-current);
+            border: 1px solid var(--border-current);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: fit-content;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 6px var(--shadow-current);
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        
+        label { font-weight: 600; color: var(--text-secondary); font-size: 0.9rem; }
+        
+        input.app-input {
+            width: 100%;
+            background: var(--input-bg-current);
+            border: 1px solid var(--border-current);
+            border-radius: 0.5rem;
+            padding: 0.8rem;
+            color: var(--text-primary);
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        input.app-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: var(--bg-current);
+        }
+
+        /* Color Grid */
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 5px;
+        }
+
+        .color-btn {
+            height: 40px;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: transform 0.2s, border-color 0.2s;
+            position: relative;
+        }
+
+        .color-btn:hover { transform: scale(1.05); }
+        .color-btn.active { border-color: white; box-shadow: 0 0 10px rgba(255,255,255,0.5); }
+        
+        .c-red { background: linear-gradient(135deg, #ff416c, #ff4b2b); }
+        .c-blue { background: linear-gradient(135deg, #4facfe, #00f2fe); }
+        .c-yellow { background: linear-gradient(135deg, #fce38a, #f38181); }
+        .c-green { background: linear-gradient(135deg, #11998e, #38ef7d); }
+        .c-purple { background: linear-gradient(135deg, #667eea, #764ba2); }
+        .c-orange { background: linear-gradient(135deg, #ff9966, #ff5e62); }
+        .c-pink { background: linear-gradient(135deg, #ff758c, #ff7eb3); }
+        .c-grey { background: linear-gradient(135deg, #606c88, #3f4c6b); }
+
+        .btn-group { display: flex; gap: 1rem; flex-wrap: wrap; }
+        
+        button { font-family: inherit; }
+
+        .btn-generate {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            flex: 1;
+            justify-content: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-generate:hover { opacity: 0.9; transform: translateY(-2px); }
+
+        .btn-action {
+            background: var(--input-bg-current);
+            color: var(--text-primary);
+            border: 1px solid var(--border-current);
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-action:hover { background: var(--hover-current); }
+
+        .btn-download {
+            background: #10b981;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .btn-download:hover { background: #059669; }
+
+        .preview-panel {
+            background: var(--input-bg-current);
+            border: 1px solid var(--border-current);
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .preview-header {
+            width: 100%;
+            background: var(--bg-card-current);
+            padding: 0.5rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-current);
+            position: absolute;
+            top: 0;
+            z-index: 10;
+        }
+
+        .preview-title {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            background: var(--input-bg-current);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-current);
+        }
+        .status-badge.active {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        canvas#logoCanvas {
+            max-width: 90%;
+            max-height: 90%;
+            box-shadow: 0 20px 50px var(--shadow-current);
+            border-radius: 8px;
+            transition: transform 0.3s ease;
+        }
+
+        .empty-state {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: var(--text-secondary);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .empty-state i { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--bg-card-current);
+            color: var(--text-primary);
+            padding: 1rem 1.5rem;
+            border-radius: 0.5rem;
+            border-left: 4px solid var(--primary);
+            box-shadow: 0 10px 15px var(--shadow-current);
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            z-index: 3000;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .toast.show { transform: translateY(0); }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+        .loading { animation: pulse 1.5s infinite; }
+
+        .hidden { display: none !important; }
+
+        /* User Stats */
+        .user-stats {
+            background: var(--bg-card-current);
+            border: 1px solid var(--border-current);
+            border-radius: 1rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            display: flex;
+            justify-content: space-around;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Account Blocked Notice */
+        .account-blocked {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .account-blocked-icon {
+            font-size: 3rem;
+            color: var(--warning);
+            margin-bottom: 1rem;
+        }
+
+        .account-blocked-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--warning);
+            margin-bottom: 0.5rem;
+        }
+
+        .account-blocked-message {
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .disabled-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            border-radius: 1rem;
+        }
+
+        .disabled-message {
+            text-align: center;
+            color: var(--warning);
+        }
+
+        .disabled-message i {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- ================= TOP AD (Fixed) ================= -->
+    <div id="topAdBar">
+        <script>
+          atOptions = {
+            'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+            'format' : 'iframe',
+            'height' : 50,
+            'width' : 320,
+            'params' : {}
+          };
+        </script>
+        <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+    </div>
+
+    <!-- ================= AUTHENTICATION SECTION ================= -->
+    <section id="authSection">
+        <div class="auth-card">
+            <!-- Ad Above Title -->
+            <div class="ad-container" style="margin-bottom: 15px;">
+                <script>
+                  atOptions = {
+                    'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+                    'format' : 'iframe',
+                    'height' : 50,
+                    'width' : 320,
+                    'params' : {}
+                  };
+                </script>
+                <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+            </div>
+
+            <div class="auth-logo"><i class="fas fa-brain"></i></div>
+            <h2 class="auth-title" id="authTitle">অ্যাকাউন্ট খুলুন</h2>
+            <p class="auth-subtitle">AI লোগো ক্রিয়েটর ব্যবহার করতে সাইন আপ করুন</p>
+
+            <form id="authForm" onsubmit="handleAuth(event)">
+                <div class="input-group">
+                    <label>ইমেইল অ্যাড্রেস</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-envelope"></i>
+                        <input type="email" id="emailInput" class="auth-input" placeholder="name@example.com" required>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>পাসওয়ার্ড</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock"></i>
+                        <input type="password" id="passwordInput" class="auth-input" placeholder="••••••••" required minlength="6">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-primary" id="authBtn">
+                    <span id="authBtnText">সাইন আপ করুন</span>
+                    <i id="authBtnIcon" class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <!-- Ad Below Button -->
+            <div class="ad-container">
+                <script>
+                  atOptions = {
+                    'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+                    'format' : 'iframe',
+                    'height' : 50,
+                    'width' : 320,
+                    'params' : {}
+                  };
+                </script>
+                <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+            </div>
+
+            <div class="divider"><span>অথবা</span></div>
+
+            <button class="btn-google" onclick="handleGoogleSignIn()">
+                <i class="fab fa-google"></i> Google দিয়ে চালু করুন
+            </button>
+
+            <p class="toggle-auth">
+                আপনার কি অ্যাকাউন্ট আছে? <span onclick="toggleAuthMode()" id="toggleLink">লগ ইন করুন</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- ================= MAIN APPLICATION SECTION ================= -->
+    <div id="mainApp">
+        <header>
+            <div class="header-left">
+                <h1><i class="fas fa-paint-brush"></i> AI Logo Creator</h1>
+                <p class="subtitle" style="margin:0; color: var(--text-secondary);">লোগোর সাথে ম্যাচ করে অটোমেটিক রঙিন ব্যাকগ্রাউন্ড</p>
+            </div>
+            <div class="header-right">
+                <button class="theme-toggle" onclick="toggleTheme()" title="থিম পরিবর্তন করুন">
+                    <i id="themeIcon" class="fas fa-moon"></i>
+                </button>
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">U</div>
+                    <span id="userNameDisplay">User</span>
+                </div>
+                <button class="btn-logout" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i></button>
+            </div>
+        </header>
+
+        <div class="app-container">
+            <section class="input-panel">
+                <!-- Account Blocked Notice -->
+                <div id="accountBlockedNotice" class="account-blocked hidden">
+                    <div class="account-blocked-icon">
+                        <i class="fas fa-ban"></i>
+                    </div>
+                    <div class="account-blocked-title">অ্যাকাউন্ট সাসপেন্ড করা হয়েছে</div>
+                    <div class="account-blocked-message" id="blockMessageDisplay">
+                        আপনার অ্যাকাউন্ট সাসপেন্ড হয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।
+                    </div>
+                </div>
+
+                <!-- User Stats -->
+                <div class="user-stats">
+                    <div class="stat-item">
+                        <div class="stat-value" id="userLogosCount">0</div>
+                        <div class="stat-label">তৈরি করা লোগো</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="userLastActivity">আজ</div>
+                        <div class="stat-label">সর্বশেষ কার্যক্রম</div>
+                    </div>
+                </div>
+
+                <!-- Native Ad Inside App -->
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <script src="https://pl28251646.effectivegatecpm.com/35/a9/f5/35a9f5fd8ad42fe9d141218e1a8cd6f0.js"></script>
+                </div>
+
+                <!-- Ad Above Full Name -->
+                <div class="ad-container">
+                    <script>
+                      atOptions = {
+                        'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+                        'format' : 'iframe',
+                        'height' : 50,
+                        'width' : 320,
+                        'params' : {}
+                      };
+                    </script>
+                    <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+                </div>
+
+                <div class="form-group">
+                    <label for="fullNameInput"><i class="fas fa-heading"></i> লোগোর ফুল নাম</label>
+                    <input type="text" id="fullNameInput" class="app-input" placeholder="যেমন: Nexus Tech">
+                </div>
+
+                <div class="form-group">
+                    <label for="shortCodeInput"><i class="fas fa-font"></i> শর্টকোড (২ অক্ষর)</label>
+                    <input type="text" id="shortCodeInput" class="app-input" maxlength="2" placeholder="NX">
+                </div>
+
+                <div class="form-group">
+                    <label for="sizeInput"><i class="fas fa-expand"></i> সাইজ (px)</label>
+                    <input type="number" id="sizeInput" class="app-input" value="512" placeholder="512">
+                </div>
+
+                <div class="form-group">
+                    <label><i class="fas fa-palette"></i> প্রাথমিক কালার</label>
+                    <input type="text" id="colorInput" class="app-input" placeholder="বাটনে ক্লিক করুন অথবা টাইপ করুন...">
+                    
+                    <!-- Color Buttons Grid -->
+                    <div class="color-grid">
+                        <div class="color-btn c-red" onclick="selectColor('red', this)" title="লাল"></div>
+                        <div class="color-btn c-blue" onclick="selectColor('blue', this)" title="নীল"></div>
+                        <div class="color-btn c-yellow" onclick="selectColor('yellow', this)" title="হলুদ"></div>
+                        <div class="color-btn c-green" onclick="selectColor('green', this)" title="সবুজ"></div>
+                        <div class="color-btn c-purple" onclick="selectColor('purple', this)" title="বেগুনি"></div>
+                        <div class="color-btn c-orange" onclick="selectColor('orange', this)" title="কমলা"></div>
+                        <div class="color-btn c-pink" onclick="selectColor('pink', this)" title="গোলাপী"></div>
+                        <div class="color-btn c-grey" onclick="selectColor('grey', this)" title="ধূসর"></div>
+                    </div>
+                </div>
+
+                <div class="btn-group">
+                    <button id="generateBtn" class="btn-generate" onclick="generateModernLogo()">
+                        <i class="fas fa-bolt"></i> লোগো বানাও
+                    </button>
+                    <button id="downloadBtn" class="btn-download" onclick="downloadLogo()" disabled>
+                        <i class="fas fa-download"></i> ডাউনলোড
+                    </button>
+                    <button id="openTabBtn" class="btn-action" onclick="openInNewTab()" disabled>
+                        <i class="fas fa-external-link-alt"></i> New Tab
+                    </button>
+                </div>
+
+                <!-- Ad Below Generate Button -->
+                <div class="ad-container">
+                    <script>
+                      atOptions = {
+                        'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+                        'format' : 'iframe',
+                        'height' : 50,
+                        'width' : 320,
+                        'params' : {}
+                      };
+                    </script>
+                    <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+                </div>
+            </section>
+
+            <section class="preview-panel">
+                <div class="preview-header">
+                    <span class="preview-title">Live Preview</span>
+                    <span id="statusBadge" class="status-badge">Waiting</span>
+                </div>
+                
+                <div id="emptyState" class="empty-state">
+                    <i class="fas fa-cube"></i>
+                    <p>আধুনিক লোগো এখানে দেখা যাবে</p>
+                </div>
+
+                <canvas id="logoCanvas" style="display: none;"></canvas>
+
+                <!-- Disabled Overlay for Blocked Users -->
+                <div id="disabledOverlay" class="disabled-overlay hidden">
+                    <div class="disabled-message">
+                        <i class="fas fa-ban"></i>
+                        <p>আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Native Ad Inside App (Bottom) -->
+        <div style="text-align: center; padding: 10px;">
+            <script src="https://pl28251657.effectivegatecpm.com/76/06/7b/76067bc070f39bec7045ca44f2bfc3bf.js"></script>
+        </div>
+
+        <footer>
+            <p style="color: var(--text-secondary); margin-bottom: 10px;">&copy; 2026 AI Logo Creator. All rights,</p>
+            <!-- Ad at Website Bottom -->
+            <div class="ad-container">
+                <script>
+                  atOptions = {
+                    'key' : 'b1dfaab177ee3f3f0809c190fa2225de',
+                    'format' : 'iframe',
+                    'height' : 50,
+                    'width' : 320,
+                    'params' : {}
+                  };
+                </script>
+                <script src="https://www.highperformanceformat.com/b1dfaab177ee3f3f0809c190fa2225de/invoke.js"></script>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">
+        <i class="fas fa-info-circle"></i>
+        <span id="toastMsg">Notification</span>
+    </div>
+
+    <script>
+        // =========================================
+        // THEME MANAGEMENT
+        // =========================================
+        
+        // Initialize theme
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+            updateThemeIcon(savedTheme);
+        }
+
+        // Toggle theme
+        function toggleTheme() {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        }
+
+        // Update theme icon
+        function updateThemeIcon(theme) {
+            const themeIcon = document.getElementById('themeIcon');
+            if (themeIcon) {
+                themeIcon.className = theme === 'light' ? 'fas fa-moon' : 'fas fa-sun';
+            }
+        }
+
+        // Initialize theme on page load
+        initTheme();
+
+        /* =========================================
+           FIREBASE CONFIGURATION & AUTH
+           ========================================= */
+        
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBcayLoauBVDBJlddcB1WC0bRbNLrc5MyA",
+  authDomain: "ai-modern-logo.firebaseapp.com",
+  databaseURL: "https://ai-modern-logo-default-rtdb.firebaseio.com",
+  projectId: "ai-modern-logo",
+  storageBucket: "ai-modern-logo.firebasestorage.app",
+  messagingSenderId: "866525161311",
+  appId: "1:866525161311:web:b7403e2e7c020d686bf8ea",
+  measurementId: "G-5848SDHN39"
+};
+
+        let auth;
+        let database;
+        let currentUser = null;
+        let isLoginMode = false;
+        let isUserBlocked = false;
+        let blockMessage = "";
+
+        // Initialize Firebase
+        try {
+            firebase.initializeApp(firebaseConfig);
+            auth = firebase.auth();
+            database = firebase.database();
+            
+            // Listen for auth state changes
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    currentUser = user;
+                    checkUserStatus(user);
+                } else {
+                    showAuth();
+                }
+            });
+        } catch (e) {
+            console.error("Firebase init error:", e);
+        }
+
+        // Check user status (blocked or not)
+        function checkUserStatus(user) {
+            const userRef = database.ref('users/' + user.uid);
+            userRef.once('value').then(snapshot => {
+                const userData = snapshot.val();
+                if (userData && userData.isBlocked === true) {
+                    isUserBlocked = true;
+                    blockMessage = userData.blockMessage || "আপনার অ্যাকাউন্ট সাসপেন্ড হয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।";
+                    showApp(user, true);
+                } else {
+                    isUserBlocked = false;
+                    blockMessage = "";
+                    showApp(user, false);
+                }
+            }).catch(error => {
+                console.error("Error checking user status:", error);
+                showApp(user, false);
+            });
+        }
+
+        // UI State Functions
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            const title = document.getElementById('authTitle');
+            const btnText = document.getElementById('authBtnText');
+            const btnIcon = document.getElementById('authBtnIcon');
+            const toggleLink = document.getElementById('toggleLink');
+
+            if (isLoginMode) {
+                title.innerText = "অ্যাকাউন্টে লগ ইন করুন";
+                btnText.innerText = "লগ ইন করুন";
+                btnIcon.className = "fas fa-sign-in-alt";
+                toggleLink.innerText = "সাইন আপ করুন";
+            } else {
+                title.innerText = "অ্যাকাউন্ট খুলুন";
+                btnText.innerText = "সাইন আপ করুন";
+                btnIcon.className = "fas fa-arrow-right";
+                toggleLink.innerText = "লগ ইন করুন";
+            }
+        }
+
+        async function handleAuth(e) {
+            e.preventDefault();
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+            const btn = document.getElementById('authBtn');
+            
+            setLoading(btn, true);
+
+            try {
+                if (isLoginMode) {
+                    await auth.signInWithEmailAndPassword(email, password);
+                } else {
+                    await auth.createUserWithEmailAndPassword(email, password);
+                    
+                    // Save user data to database
+                    const user = auth.currentUser;
+                    if (user) {
+                        saveUserDataToDatabase(user, false);
+                    }
+                }
+                // Auth listener handles success UI
+            } catch (error) {
+                setLoading(btn, false);
+                showToast(error.message, "error");
+            }
+        }
+
+        // FIX: Ensure Google Click automatically signs in without prompts
+        async function handleGoogleSignIn() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            try {
+                const result = await auth.signInWithPopup(provider);
+                
+                // Save user data to database
+                if (result.user) {
+                    saveUserDataToDatabase(result.user, true);
+                }
+            } catch (error) {
+                showToast(error.message, "error");
+            }
+        }
+
+        function handleLogout() {
+            auth.signOut();
+        }
+
+        // Save user data to database
+        function saveUserDataToDatabase(user, isGoogleUser) {
+            const userRef = database.ref('users/' + user.uid);
+            
+            // Check if user already exists
+            userRef.once('value').then(snapshot => {
+                if (!snapshot.exists()) {
+                    // New user, create record
+                    userRef.set({
+                        uid: user.uid,
+                        email: user.email,
+                        displayName: user.displayName || user.email.split('@')[0],
+                        isGoogleUser: isGoogleUser,
+                        logosCount: 0,
+                        isBlocked: false,
+                        createdAt: firebase.database.ServerValue.TIMESTAMP,
+                        lastActivity: firebase.database.ServerValue.TIMESTAMP
+                    });
+                } else {
+                    // Existing user, update last activity
+                    userRef.update({
+                        lastActivity: firebase.database.ServerValue.TIMESTAMP
+                    });
+                }
+            }).catch(error => {
+                console.error("Error saving user data:", error);
+            });
+        }
+
+        // Update user activity
+        function updateUserActivity() {
+            if (!currentUser || isUserBlocked) return;
+            
+            const userRef = database.ref('users/' + currentUser.uid);
+            userRef.update({
+                lastActivity: firebase.database.ServerValue.TIMESTAMP
+            });
+        }
+
+        // Increment user logo count
+        function incrementUserLogoCount() {
+            if (!currentUser || isUserBlocked) return;
+            
+            const userRef = database.ref('users/' + currentUser.uid);
+            userRef.transaction(function(user) {
+                if (user) {
+                    user.logosCount = (user.logosCount || 0) + 1;
+                    user.lastActivity = firebase.database.ServerValue.TIMESTAMP;
+                }
+                return user;
+            });
+        }
+
+        // Load user stats
+        function loadUserStats() {
+            if (!currentUser) return;
+            
+            const userRef = database.ref('users/' + currentUser.uid);
+            userRef.once('value').then(snapshot => {
+                const userData = snapshot.val();
+                if (userData) {
+                    document.getElementById('userLogosCount').innerText = userData.logosCount || 0;
+                    
+                    if (userData.lastActivity) {
+                        const lastActivity = new Date(userData.lastActivity);
+                        const today = new Date();
+                        const diffTime = Math.abs(today - lastActivity);
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        
+                        if (diffDays === 0) {
+                            document.getElementById('userLastActivity').innerText = 'আজ';
+                        } else if (diffDays === 1) {
+                            document.getElementById('userLastActivity').innerText = 'গতকাল';
+                        } else if (diffDays < 7) {
+                            document.getElementById('userLastActivity').innerText = `${diffDays} দিন আগে`;
+                        } else {
+                            document.getElementById('userLastActivity').innerText = lastActivity.toLocaleDateString('bn-BD');
+                        }
+                    }
+                }
+            }).catch(error => {
+                console.error("Error loading user stats:", error);
+            });
+        }
+
+        // FIX: Manage Body Scroll and Visibility correctly
+        function showApp(user, blocked = false) {
+            document.body.classList.remove('locked'); // Unlock scroll
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('mainApp').style.display = 'block';
+            
+            // Update Header Info
+            const displayName = user.displayName || user.email.split('@')[0];
+            document.getElementById('userNameDisplay').innerText = displayName;
+            
+            // Update user avatar
+            const userAvatar = document.getElementById('userAvatar');
+            userAvatar.innerText = displayName.charAt(0).toUpperCase();
+            
+            // Check if user is blocked
+            if (blocked) {
+                userAvatar.classList.add('blocked');
+                userAvatar.innerHTML = '<i class="fas fa-ban"></i>';
+                
+                // Show blocked notice
+                document.getElementById('accountBlockedNotice').classList.remove('hidden');
+                document.getElementById('blockMessageDisplay').innerText = blockMessage;
+                
+                // Disable all form inputs and buttons
+                disableAppFeatures();
+            } else {
+                userAvatar.classList.remove('blocked');
+                document.getElementById('accountBlockedNotice').classList.add('hidden');
+                
+                // Check if user is Google user and update avatar
+                const userRef = database.ref('users/' + user.uid);
+                userRef.once('value').then(snapshot => {
+                    const userData = snapshot.val();
+                    if (userData && userData.isGoogleUser) {
+                        userAvatar.classList.add('google');
+                        userAvatar.innerHTML = '<i class="fab fa-google"></i>';
+                    }
+                    
+                    // Load user stats
+                    loadUserStats();
+                }).catch(error => {
+                    console.error("Error checking user type:", error);
+                    // Still load stats even if error
+                    loadUserStats();
+                });
+            }
+            
+            // Update user activity
+            updateUserActivity();
+        }
+
+        // Disable app features for blocked users
+        function disableAppFeatures() {
+            // Disable all inputs
+            const inputs = document.querySelectorAll('.app-input');
+            inputs.forEach(input => input.disabled = true);
+            
+            // Disable all buttons
+            const buttons = document.querySelectorAll('.btn-generate, .btn-download, .btn-action');
+            buttons.forEach(btn => btn.disabled = true);
+            
+            // Disable color buttons
+            const colorBtns = document.querySelectorAll('.color-btn');
+            colorBtns.forEach(btn => btn.onclick = null);
+            
+            // Show disabled overlay on preview
+            document.getElementById('disabledOverlay').classList.remove('hidden');
+        }
+
+        function showAuth() {
+            document.body.classList.add('locked'); // Lock scroll
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('mainApp').style.display = 'none';
+        }
+
+        function setLoading(btn, isLoading) {
+            if (isLoading) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> প্রসেসিং...';
+            } else {
+                btn.disabled = false;
+                btn.innerHTML = `<span id="authBtnText">${isLoginMode ? 'লগ ইন করুন' : 'সাইন আপ করুন'}</span> <i id="authBtnIcon" class="fas ${isLoginMode ? 'fa-sign-in-alt' : 'fa-arrow-right'}"></i>`;
+            }
+        }
+
+        /* =========================================
+           LOGO CREATOR LOGIC (Existing)
+           ========================================= */
+        const canvas = document.getElementById('logoCanvas');
+        const ctx = canvas.getContext('2d');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const openTabBtn = document.getElementById('openTabBtn');
+        const emptyState = document.getElementById('emptyState');
+        const statusBadge = document.getElementById('statusBadge');
+        const toast = document.getElementById('toast');
+        const toastMsg = document.getElementById('toastMsg');
+        const root = document.documentElement;
+        const colorInput = document.getElementById('colorInput');
+        const colorBtns = document.querySelectorAll('.color-btn');
+
+        let currentPalette = null;
+
+        const modernPalettes = {
+            'red': { logo: ['#ff416c', '#ff4b2b'], bg: '#2a0a0a', glow1: 'rgba(255, 65, 108, 0.25)', glow2: 'rgba(255, 75, 43, 0.25)' },
+            'blue': { logo: ['#4facfe', '#00f2fe'], bg: '#0f172a', glow1: 'rgba(79, 172, 254, 0.25)', glow2: 'rgba(0, 242, 254, 0.25)' },
+            'yellow': { logo: ['#fce38a', '#f38181'], bg: '#422006', glow1: 'rgba(252, 227, 138, 0.25)', glow2: 'rgba(243, 129, 129, 0.25)' },
+            'green': { logo: ['#11998e', '#38ef7d'], bg: '#022c22', glow1: 'rgba(17, 153, 142, 0.25)', glow2: 'rgba(56, 239, 125, 0.25)' },
+            'purple': { logo: ['#667eea', '#764ba2'], bg: '#2e1065', glow1: 'rgba(102, 126, 234, 0.25)', glow2: 'rgba(118, 75, 162, 0.25)' },
+            'orange': { logo: ['#ff9966', '#ff5e62'], bg: '#431407', glow1: 'rgba(255, 153, 102, 0.25)', glow2: 'rgba(255, 94, 98, 0.25)' },
+            'pink': { logo: ['#ff758c', '#ff7eb3'], bg: '#500724', glow1: 'rgba(255, 117, 140, 0.25)', glow2: 'rgba(255, 126, 179, 0.25)' },
+            'grey': { logo: ['#606c88', '#3f4c6b'], bg: '#18181b', glow1: 'rgba(96, 108, 136, 0.2)', glow2: 'rgba(63, 76, 107, 0.2)' }
+        };
+
+        const defaultPalette = { 
+            logo: ['#6366f1', '#ec4899'], 
+            bg: '#0f172a', 
+            glow1: 'rgba(99, 102, 241, 0.2)', 
+            glow2: 'rgba(236, 72, 153, 0.2)' 
+        };
+
+        function selectColor(colorName, btnElement) {
+            if (isUserBlocked) return;
+            
+            colorInput.value = colorName.charAt(0).toUpperCase() + colorName.slice(1);
+            colorBtns.forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+        }
+
+        function generateModernLogo() {
+            if (isUserBlocked) {
+                showToast("আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে। লোগো তৈরি করতে পারবেন না।", "error");
+                return;
+            }
+            
+            const fullName = document.getElementById('fullNameInput').value.trim() || "Brand Name";
+            const shortCodeInput = document.getElementById('shortCodeInput').value.trim().toUpperCase();
+            const sizeInput = document.getElementById('sizeInput').value;
+            const colorInputVal = document.getElementById('colorInput').value.trim().toLowerCase();
+
+            let shortCode = shortCodeInput;
+            if (!shortCode) {
+                shortCode = fullName.substring(0, 2).toUpperCase();
+            }
+
+            const size = parseInt(sizeInput) || 512;
+
+            let palette = defaultPalette;
+            if (modernPalettes[colorInputVal]) {
+                palette = modernPalettes[colorInputVal];
+            }
+            
+            setLoadingState(true);
+
+            setTimeout(() => {
+                drawModernLogo(shortCode, fullName, palette.logo, size);
+                updatePageTheme(palette);
+
+                canvas.style.display = 'block';
+                emptyState.style.display = 'none';
+                downloadBtn.disabled = false;
+                openTabBtn.disabled = false;
+                setLoadingState(false);
+                
+                // Increment user logo count
+                incrementUserLogoCount();
+                
+                // Update user stats display
+                loadUserStats();
+                
+                showToast("লোগো এবং ব্যাকগ্রাউন্ড আপডেট করা হয়েছে!", "success");
+            }, 800);
+        }
+
+        function updatePageTheme(palette) {
+            root.style.setProperty('--bg-glow-1', palette.glow1);
+            root.style.setProperty('--bg-glow-2', palette.glow2);
+        }
+
+        function drawModernLogo(text, subText, colors, size) {
+            canvas.width = size;
+            canvas.height = size;
+
+            // 1. Gradient Background
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, colors[0]);
+            gradient.addColorStop(1, colors[1]);
+
+            ctx.fillStyle = gradient;
+            
+            // Rounded Rectangle
+            const radius = size * 0.1;
+            ctx.beginPath();
+            ctx.moveTo(radius, 0);
+            ctx.lineTo(size - radius, 0);
+            ctx.quadraticCurveTo(size, 0, size, radius);
+            ctx.lineTo(size, size - radius);
+            ctx.quadraticCurveTo(size, size, size - radius, size);
+            ctx.lineTo(radius, size);
+            ctx.quadraticCurveTo(0, size, 0, size - radius);
+            ctx.lineTo(0, radius);
+            ctx.quadraticCurveTo(0, 0, radius, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // Overlay
+            const overlay = ctx.createLinearGradient(0, 0, 0, size);
+            overlay.addColorStop(0, 'rgba(255,255,255,0.1)');
+            overlay.addColorStop(1, 'rgba(0,0,0,0.1)');
+            ctx.fillStyle = overlay;
+            ctx.fill();
+
+            // 2. Text Styling
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            const mainFontSize = size * 0.45; 
+            ctx.font = `800 ${mainFontSize}px 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+            ctx.fillStyle = '#ffffff';
+            
+            ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 5;
+
+            ctx.fillText(text, size / 2, (size / 2) - (size * 0.04));
+
+            ctx.shadowColor = "transparent";
+
+            const subFontSize = size * 0.12;
+            ctx.font = `600 ${subFontSize}px 'Segoe UI', Roboto, sans-serif`;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+            
+            ctx.fillText(subText, size / 2, (size / 2) + (mainFontSize / 2.0));
+        }
+
+        function downloadLogo() {
+            if (isUserBlocked) {
+                showToast("আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে। ডাউনলোড করতে পারবেন না।", "error");
+                return;
+            }
+            
+            const link = document.createElement('a');
+            const shortCode = document.getElementById('shortCodeInput').value || "Logo";
+            link.download = `${shortCode}-Modern-${canvas.width}x${canvas.height}.png`;
+            link.href = canvas.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("ডাউনলোড শুরু হয়েছে।");
+        }
+
+        function openInNewTab() {
+            if (isUserBlocked) {
+                showToast("আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে। নতুন ট্যাবে খুলতে পারবেন না।", "error");
+                return;
+            }
+            
+            const dataUrl = canvas.toDataURL('image/png');
+            const newWindow = window.open('', '_blank');
+            newWindow.document.write(`
+                <title>Modern Logo</title>
+                <style>
+                    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center; background: #222; }
+                    img { max-width: 100%; max-height: 100%; box-shadow: 0 0 20px rgba(0,0,0,0.5); border-radius: 10px; }
+                </style>
+                <img src="${dataUrl}" alt="Logo">
+            `);
+            newWindow.document.close();
+        }
+
+        function setLoadingState(isLoading) {
+            if (isLoading) {
+                generateBtn.disabled = true;
+                generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+                statusBadge.textContent = 'Designing...';
+                statusBadge.classList.add('active');
+                canvas.classList.add('loading');
+            } else {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<i class="fas fa-bolt"></i> লোগো বানাও';
+                statusBadge.textContent = 'Generated';
+                statusBadge.classList.remove('active');
+                canvas.classList.remove('loading');
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            toastMsg.textContent = message;
+            toast.style.borderLeftColor = type === 'success' ? '#10b981' : (type === 'error' ? '#ef4444' : '#6366f1');
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Initial Lock
+        document.body.classList.add('locked');
+
+    </script>
+</body>
+</html>
